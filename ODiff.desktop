@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ODiff
+GenericName=Crypto Diff & Comparison Tool
+Comment=Crypto diff & comparison — hashes, keys, certs, binary files and encoded data; byte/bit/char diff, Hamming/Levenshtein, entropy, timing-safe compare and JSON reports
+Exec=x-terminal-emulator -e bash -c "ODiff; echo; read -n1 -r -p 'Press any key to close...'"
+Icon=/usr/share/icons/Owl.png
+Terminal=false
+Categories=OForensics;
+Keywords=ODiff;owlsec;crypto;diff;hash;compare;entropy;hamming;forensics;
+StartupNotify=true
