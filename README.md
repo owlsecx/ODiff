@@ -19,7 +19,7 @@ hashes · keys · certs · binary files · encoded data · byte/bit/char diff ·
 
 ---
 
-> ⚠️ **AUTHORISED USE ONLY.** For verification and forensic comparison.
+> ⚠️ **AUTHORISED USE ONLY** — For verification and forensic comparison. Unauthorised use is illegal.
 
 ## 📌 Overview
 
@@ -53,6 +53,12 @@ evidence.
 - **Auto-detect** input encoding (hex / base64 / raw / file path)
 - **JSON report** export, CLI diff mode (`--cli a b [--json] [--save]`)
 - Interactive menu-driven TUI and a non-interactive CLI
+
+## ⚙️ Requirements
+
+- **Linux**
+- Prebuilt binary: nothing else needed
+- From source: Python 3.8+, standard library only
 
 ## 📥 Install
 
