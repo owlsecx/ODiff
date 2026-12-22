@@ -8,7 +8,7 @@ version = "1.0"
 description = "Crypto diff & comparison tool — compares hashes, keys, certs, binary files and encoded data at byte/bit/char level with timing-safe equality, Hamming & Levenshtein distance, Shannon entropy, similarity scoring, hex dumps, bit heatmaps and JSON report export"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "GPL-3.0" }
+license = { text = "GPL-3.0-only" }
 authors = [{ name = "khaled.s.haddad" }]
 keywords = ["crypto", "diff", "hash", "compare", "entropy", "hamming", "forensics", "owlsec"]
 classifiers = [
