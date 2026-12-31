@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from collections import Counter
 from typing import Dict, List, Optional, Tuple
 import hashlib
 import hmac
+import json
 import math
 
 # ═══════════════════════════════════════════════════════════════
@@ -10,41 +12,54 @@ import math
 # ═══════════════════════════════════════════════════════════════
 
 
+class Difference:
+    """What differs between two byte strings, worked out in blocks: equal
+    blocks cost next to nothing, whatever the size."""
+
+    def __init__(self, a: bytes, b: bytes, keep: int = 4096):
+        self.length  = max(len(a), len(b))
+        self.changed = 0                        # bytes, the longer part included
+        self.bits    = 0
+        # (offset, byte of A, byte of B, False); None = behind the end
+        self.first: List[Tuple[int, Optional[int], Optional[int], bool]] = []
+        common = min(len(a), len(b))
+        for at in range(0, common, 65536):
+            x, y = a[at:min(at + 65536, common)], b[at:min(at + 65536, common)]
+            if x == y:
+                continue
+            xor = (int.from_bytes(x, "big") ^ int.from_bytes(y, "big")).to_bytes(len(x), "big")
+            self.changed += len(x) - xor.count(0)
+            self.bits    += bin(int.from_bytes(xor, "big")).count("1")
+            if len(self.first) < keep:
+                self.first += [(at + i, x[i], y[i], False) for i, v in enumerate(xor) if v][:keep - len(self.first)]
+        rest = self.length - common
+        self.changed += rest
+        self.bits    += rest * 8
+        for i in range(common, min(self.length, common + keep - len(self.first))):
+            self.first.append((i, a[i] if i < len(a) else None, b[i] if i < len(b) else None, False))
+        if self.length == 0:
+            self.similarity = 100.0
+        else:
+            # never rounded up to 100 % while something differs
+            exact = (self.length - self.changed) / self.length * 100.0
+            self.similarity = 100.0 if not self.changed else min(math.floor(exact * 10000) / 10000, 99.9)
+
 def hamming_distance(a: bytes, b: bytes) -> int:
-    """Count differing bits between two byte strings (including length diff)."""
-    min_len = min(len(a), len(b))
-    dist = sum(bin(x ^ y).count("1") for x, y in zip(a[:min_len], b[:min_len]))
-    dist += abs(len(a) - len(b)) * 8
-    return dist
-
-
-def byte_diff(a: bytes, b: bytes) -> List[Tuple[int, Optional[int], Optional[int], bool]]:
-    """
-    Full byte-level diff.
-    Returns list of (offset, byte_a, byte_b, is_match).
-    None means the byte doesn't exist in that input.
-    """
-    max_len = max(len(a), len(b), 1)
-    return [
-        (i,
-         a[i] if i < len(a) else None,
-         b[i] if i < len(b) else None,
-         (i < len(a) and i < len(b) and a[i] == b[i]))
-        for i in range(max_len)
-    ]
-
+    """Differing bits, the longer part included."""
+    return Difference(a, b, 0).bits
 
 def similarity_score(a: bytes, b: bytes) -> float:
-    """Byte-level Jaccard-style similarity percentage."""
-    if not a and not b:
-        return 100.0
-    if not a or not b:
-        return 0.0
-    matches = sum(1 for x, y in zip(a, b) if x == y)
-    return matches / max(len(a), len(b)) * 100.0
+    """Equal bytes at equal places, in percent of the longer input."""
+    return Difference(a, b, 0).similarity
 
+def byte_diff(a: bytes, b: bytes) -> List[Tuple[int, Optional[int], Optional[int], bool]]:
+    """Every byte: (offset, byte of A, byte of B, equal). For short inputs."""
+    return [(i, a[i] if i < len(a) else None, b[i] if i < len(b) else None, i < len(a) and i < len(b) and a[i] == b[i])
+            for i in range(max(len(a), len(b)))]
 
-def levenshtein_distance(a: bytes, b: bytes, cap: int = 1024) -> int:
+EDIT_CAP = 1024                                 # bytes of each input the edit distance looks at
+
+def levenshtein_distance(a: bytes, b: bytes, cap: int = EDIT_CAP) -> int:
     """
     Byte-level Levenshtein edit distance.
     Capped at `cap` bytes to keep it fast.
@@ -70,28 +85,20 @@ def levenshtein_distance(a: bytes, b: bytes, cap: int = 1024) -> int:
     return prev[lb]
 
 
+def edits_text(edits: int, a: bytes, b: bytes) -> str:
+    """The distance with a word about how far it looked."""
+    note = f"  (first {EDIT_CAP} bytes only)" if max(len(a), len(b)) > EDIT_CAP else ""
+    return f"{edits:,} edits{note}"
+
 def entropy(data: bytes) -> float:
     """Shannon entropy in bits per byte."""
     if not data:
         return 0.0
-    freq = [0] * 256
-    for b in data:
-        freq[b] += 1
-    n    = len(data)
-    ent  = 0.0
-    for f in freq:
-        if f:
-            p    = f / n
-            ent -= p * math.log2(p)
-    return ent
-
+    n = len(data)
+    return -sum(c / n * math.log2(c / n) for c in Counter(data).values()) + 0.0
 
 def byte_frequency(data: bytes) -> Dict[int, int]:
-    freq = {}
-    for b in data:
-        freq[b] = freq.get(b, 0) + 1
-    return freq
-
+    return dict(Counter(data))
 
 def _hash_all(data: bytes) -> Dict[str, str]:
     """Compute all standard hashes for data."""
@@ -148,7 +155,11 @@ def _detect_type(data: bytes) -> str:
     if text:
         if b"<html" in data[:512].lower():
             return "HTML"
-        if b"{" in data[:256]:
-            return "Possible JSON"
+        if data.lstrip()[:1] in (b"{", b"["):
+            try:
+                json.loads(data)
+                return "JSON"
+            except ValueError:
+                pass
         return "UTF-8 Text"
     return "Binary Data"

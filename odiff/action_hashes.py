@@ -3,7 +3,7 @@ from __future__ import annotations
 from .banner import show_banner
 from .colour_design_system import C, SEP2, _err, _hit, _info, _section, color, pause
 from .crypto_engine import _safe_equal, hamming_distance, similarity_score
-from .input_helpers import _ask, _ask_yesno, _parse_auto
+from .input_helpers import _ask, _ask_yesno, decode_value
 from .render_engine import _identity_block, _print_side_by_side
 from .report_writer import _save_report
 from .spinner import _progress_bar
@@ -27,8 +27,8 @@ def action_hashes():
         _err("Both inputs are required.")
         pause(); return
 
-    a = _parse_auto(a_raw)
-    b = _parse_auto(b_raw)
+    kind_a, a = decode_value(a_raw)
+    kind_b, b = decode_value(b_raw)
 
     match   = _safe_equal(a, b)
     hamming = hamming_distance(a, b)
@@ -40,6 +40,7 @@ def action_hashes():
     _identity_block(match)
     print()
 
+    _hit("Read as",           f"A: {kind_a}   B: {kind_b}")
     _hit("Length A",          f"{len(a)} bytes  ({len(a)*8} bits)")
     _hit("Length B",          f"{len(b)} bytes  ({len(b)*8} bits)")
     _hit("Timing-safe equal", color("YES ✔", C.GREEN + C.BOLD) if match
@@ -76,6 +77,7 @@ def action_hashes():
 
     if _ask_yesno("Save report?", "n"):
         _save_report("hash", {
+            "read_as":          f"A: {kind_a}, B: {kind_b}",
             "hash_a":           a.hex(),
             "hash_b":           b.hex(),
             "length_a":         len(a),

@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Tuple
-import base64
 import difflib
 import itertools
 
 from .banner import show_banner
-from .colour_design_system import C, SEP2, _err, _hit, _info, _ok, _section, color, pause
-from .crypto_engine import _safe_equal, hamming_distance, levenshtein_distance, similarity_score
-from .input_helpers import _ask, _ask_yesno
+from .colour_design_system import C, SEP2, _err, _hit, _info, _ok, _plain, _section, color, pause
+from .crypto_engine import _safe_equal, edits_text, hamming_distance, levenshtein_distance, similarity_score
+from .input_helpers import _ask, _ask_yesno, decode_value, is_file, load_file
 from .render_engine import _identity_block
 from .report_writer import _save_report
 from .spinner import _progress_bar
@@ -23,48 +21,28 @@ def action_text():
     show_banner()
     _section("COMPARE TEXT / KEYS")
     _info("Side-by-side text comparison: unified diff, char diff, similarity.")
-    _info("Auto-detects hex / base64 / plain text / file paths.")
+    _info("Text as typed, or the content of a file; names equal hex / base64 values.")
     print()
 
     a_raw = _ask("Value A  (text / hex / b64 / file path)")
     b_raw = _ask("Value B  (text / hex / b64 / file path)")
 
     def _smart_read(s: str) -> Tuple[str, bytes]:
-        s = s.strip()
-        if Path(s).exists():
-            try:
-                raw = Path(s).read_bytes()
-                try:
-                    return raw.decode("utf-8"), raw
-                except UnicodeDecodeError:
-                    return raw.hex(), raw
-            except OSError:
-                pass
-        # Hex
-        clean = s.replace(":", "").replace(" ", "").replace("-", "")
-        if all(c in "0123456789abcdefABCDEF" for c in clean) and len(clean) % 2 == 0 and clean:
-            try:
-                b = bytes.fromhex(clean)
-                try:
-                    return b.decode("utf-8"), b
-                except UnicodeDecodeError:
-                    return b.hex(), b
-            except ValueError:
-                pass
-        # Base64
+        """A file by its content, everything else as it was typed."""
+        if not is_file(s):
+            raw = s.encode("utf-8", "surrogateescape")
+        else:
+            raw = load_file(s)
         try:
-            b = base64.b64decode(s + "==")
-            if base64.b64encode(b).decode().rstrip("=") == s.rstrip("="):
-                try:
-                    return b.decode("utf-8"), b
-                except UnicodeDecodeError:
-                    return b.hex(), b
-        except Exception:
-            pass
-        return s, s.encode("utf-8")
+            return raw.decode("utf-8"), raw
+        except UnicodeDecodeError:
+            return raw.hex(), raw
 
-    text_a, bytes_a = _smart_read(a_raw)
-    text_b, bytes_b = _smart_read(b_raw)
+    try:
+        text_a, bytes_a = _smart_read(a_raw)
+        text_b, bytes_b = _smart_read(b_raw)
+    except OSError as e:
+        _err(str(e)); pause(); return
 
     if not text_a and not text_b:
         _err("Both inputs are empty.")
@@ -89,11 +67,16 @@ def action_text():
 
     _hit("Identical",       color("YES ✔", C.GREEN + C.BOLD) if match
                              else color("NO  ✘", C.RED + C.BOLD))
+    if not match and not is_file(a_raw) and not is_file(b_raw):
+        kind_a, value_a = decode_value(a_raw)
+        kind_b, value_b = decode_value(b_raw)
+        if value_a == value_b:
+            _info(f"The same value written in two ways (A: {kind_a}, B: {kind_b}).")
     _hit("Length A",        f"{len(bytes_a)} bytes")
     _hit("Length B",        f"{len(bytes_b)} bytes")
     _hit("Hamming",         f"{hamming} bits differ",
          C.GREEN if hamming == 0 else C.RED)
-    _hit("Edit distance",   f"{lev} edits",
+    _hit("Edit distance",   edits_text(lev, bytes_a, bytes_b),
          C.GREEN if lev == 0 else C.ORANGE)
     _hit("Similarity",      _progress_bar(sim, 30,
          C.GREEN if sim == 100 else C.ORANGE))
@@ -102,15 +85,15 @@ def action_text():
         _section(f"UNIFIED DIFF  ({len(diff_lines)} lines)")
         for line in diff_lines[:80]:
             if line.startswith("+++") or line.startswith("---"):
-                print(f"  {color(line, C.DIM)}")
+                print(f"  {color(_plain(line), C.DIM)}")
             elif line.startswith("@@"):
-                print(f"  {color(line, C.CYAN)}")
+                print(f"  {color(_plain(line), C.CYAN)}")
             elif line.startswith("+"):
-                print(f"  {color(line, C.GREEN)}")
+                print(f"  {color(_plain(line), C.GREEN)}")
             elif line.startswith("-"):
-                print(f"  {color(line, C.RED)}")
+                print(f"  {color(_plain(line), C.RED)}")
             else:
-                print(f"  {color(line, C.DIM)}")
+                print(f"  {color(_plain(line), C.DIM)}")
         if len(diff_lines) > 80:
             print(color(f"\n  … {len(diff_lines)-80} more diff lines", C.DIM))
     else:
@@ -124,11 +107,11 @@ def action_text():
         row_b   = ""
         for ca, cb in itertools.zip_longest(text_a, text_b, fillvalue=" "):
             if ca == cb:
-                row_a += color(ca, C.DIM)
-                row_b += color(cb, C.DIM)
+                row_a += color(_plain(ca), C.DIM)
+                row_b += color(_plain(cb), C.DIM)
             else:
-                row_a += color(ca, C.RED + C.BOLD)
-                row_b += color(cb, C.GREEN + C.BOLD)
+                row_a += color(_plain(ca), C.RED + C.BOLD)
+                row_b += color(_plain(cb), C.GREEN + C.BOLD)
         print(f"  A: {row_a}")
         print(f"  B: {row_b}")
 
@@ -145,11 +128,11 @@ def action_text():
             b_words = " ".join(words_b[j1:j2])
             if tag == "replace":
                 print(f"  {color('REPLACE', C.ORANGE)}  "
-                      f"{color(a_words, C.RED)} → {color(b_words, C.GREEN)}")
+                      f"{color(_plain(a_words), C.RED)} → {color(_plain(b_words), C.GREEN)}")
             elif tag == "delete":
-                print(f"  {color('DELETE', C.RED)}   {color(a_words, C.RED)}")
+                print(f"  {color('DELETE', C.RED)}   {color(_plain(a_words), C.RED)}")
             elif tag == "insert":
-                print(f"  {color('INSERT', C.GREEN)}   {color(b_words, C.GREEN)}")
+                print(f"  {color('INSERT', C.GREEN)}   {color(_plain(b_words), C.GREEN)}")
 
     print()
     print(SEP2)
@@ -163,6 +146,7 @@ def action_text():
             "edit_distance":   lev,
             "similarity_pct":  round(sim, 4),
             "diff_lines":      len(diff_lines),
+            "diff":            [line.rstrip("\n") for line in diff_lines[:5000]],
         })
 
     pause()

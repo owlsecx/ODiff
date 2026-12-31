@@ -10,7 +10,7 @@ from .colour_design_system import C, color, pause
 
 HELP_TEXT = """
   ╔══════════════════════════════════════════════════════════════════════╗
-  ║                      ODiff v1.0  —  HELP                            ║
+  ║                      ODiff 2.0.0  —  HELP                            ║
   ╠══════════════════════════════════════════════════════════════════════╣
   ║                                                                      ║
   ║  ┌─ PURPOSE                                                          ║
@@ -40,11 +40,12 @@ HELP_TEXT = """
   ║  │  Base64  ·  Binary file  ·  Text file  ·  PEM cert               ║
   ║                                                                      ║
   ║  ┌─ CLI MODE                                                         ║
-  ║  │  odiff.py --cli file_a file_b [--json] [--save]                  ║
-  ║  │  Returns exit code 0 (identical) or 1 (different).               ║
+  ║  │  ODiff --cli file_a file_b [--json] [--save] [--html FILE]        ║
+  ║  │  Exit code 0 identical, 1 different, 2 error.                     ║
+  ║  │  --no-color  --version  --help                                    ║
   ║                                                                      ║
   ║  ┌─ OUTPUT                                                           ║
-  ║  │  Reports saved to:  odiff_output/  (JSON)                        ║
+  ║  │  Reports saved to:  odiff_output/  (JSON + HTML)                 ║
   ╚══════════════════════════════════════════════════════════════════════╝
 """
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "odiff"
-version = "1.0"
+version = "2.0.0"
 description = "Crypto diff & comparison tool — compares hashes, keys, certs, binary files and encoded data at byte/bit/char level with timing-safe equality, Hamming & Levenshtein distance, Shannon entropy, similarity scoring, hex dumps, bit heatmaps and JSON report export"
 readme = "README.md"
 requires-python = ">=3.8"

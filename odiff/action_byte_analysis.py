@@ -4,7 +4,7 @@ import itertools
 
 from .banner import show_banner
 from .colour_design_system import C, SEP2, _err, _hit, _info, _ok, _section, _warn, color, pause
-from .crypto_engine import _detect_type, byte_diff, byte_frequency, entropy, hamming_distance, levenshtein_distance, similarity_score
+from .crypto_engine import Difference, _detect_type, byte_diff, byte_frequency, edits_text, entropy, levenshtein_distance
 from .input_helpers import _ask_yesno, _read_value
 from .render_engine import _entropy_bar, _print_bit_heatmap, _print_byte_diff_table
 from .report_writer import _save_report
@@ -32,13 +32,15 @@ def action_byte_analysis():
 
     sp = Spinner("Analysing")
     sp.tick()
-    xor_result = bytes(x ^ y for x, y in zip(a_data, b_data))
+    n = min(len(a_data), len(b_data))
+    xor_result = (int.from_bytes(a_data[:n], "big") ^ int.from_bytes(b_data[:n], "big")).to_bytes(n, "big")
     sp.tick()
-    diff       = byte_diff(a_data, b_data)
-    changed    = [d for d in diff if not d[3]]
+    d          = Difference(a_data, b_data)
+    changed    = d.first
+    diff       = byte_diff(a_data[:64], b_data[:64])
     sp.tick()
-    hamming    = hamming_distance(a_data, b_data)
-    sim        = similarity_score(a_data, b_data)
+    hamming    = d.bits
+    sim        = d.similarity
     lev        = levenshtein_distance(a_data, b_data)
     sp.tick()
     ent_a      = entropy(a_data)
@@ -56,11 +58,11 @@ def action_byte_analysis():
     _hit("Length B",          f"{len(b_data):,} bytes")
     _hit("Type A",            type_a)
     _hit("Type B",            type_b)
-    _hit("Bytes differ",      f"{len(changed):,}",
+    _hit("Bytes differ",      f"{d.changed:,}",
          C.GREEN if not changed else C.RED)
     _hit("Hamming distance",  f"{hamming:,} bits",
          C.GREEN if hamming == 0 else C.RED)
-    _hit("Edit distance",     f"{lev:,} edits",
+    _hit("Edit distance",     edits_text(lev, a_data, b_data),
          C.GREEN if lev == 0 else C.ORANGE)
     _hit("Similarity",        _progress_bar(sim, 30,
          C.GREEN if sim == 100 else C.ORANGE))
@@ -89,23 +91,25 @@ def action_byte_analysis():
     # XOR result
     _section("XOR RESULT  (A ⊕ B)")
     if xor_result:
-        non_zero = sum(1 for b in xor_result if b)
+        non_zero = len(xor_result) - xor_result.count(0)
         xor_hex  = xor_result.hex()
         print(f"  {color(xor_hex[:80], C.YELLOW)}")
         if len(xor_hex) > 80:
             print(color(f"  … ({len(xor_hex)//2} bytes total)", C.DIM))
         _hit("Non-zero XOR bytes", f"{non_zero:,}",
              C.GREEN if non_zero == 0 else C.RED)
-        if non_zero == 0:
+        if len(a_data) != len(b_data):
+            _warn(f"Lengths differ — XOR only over the first {len(xor_result):,} bytes.")
+        elif non_zero == 0:
             _ok("XOR = 0x00…00  — values are bitwise identical.")
         xor_ent = entropy(xor_result)
         _hit("XOR entropy", _entropy_bar(xor_ent))
     else:
-        _warn("Lengths differ — XOR only computed over common prefix.")
+        _warn("Nothing to compare.")
 
     # Byte diff table
     if changed:
-        limit = min(len(changed), 128)
+        limit = min(d.changed, 128)
         _section(f"BYTE DIFF TABLE  (first {limit} changed bytes)")
         _print_byte_diff_table(changed, limit)
 
@@ -126,18 +130,19 @@ def action_byte_analysis():
             "size_b":           len(b_data),
             "type_a":           type_a,
             "type_b":           type_b,
-            "bytes_different":  len(changed),
+            "bytes_different":  d.changed,
+            "first_changed":    [x[:3] for x in changed[:500]],
             "hamming_bits":     hamming,
             "edit_distance":    lev,
             "similarity_pct":   round(sim, 4),
             "entropy_a":        round(ent_a, 4),
             "entropy_b":        round(ent_b, 4),
-            "xor_hex":          xor_result.hex() if xor_result else "",
-            "xor_non_zero":     sum(1 for b in xor_result if b),
+            "xor_hex":          xor_result[:4096].hex(),
+            "xor_non_zero":     len(xor_result) - xor_result.count(0),
             "unique_bytes_a":   len(uniq_a),
             "unique_bytes_b":   len(uniq_b),
             "shared_bytes":     len(shared),
-            "diff_offsets":     [d[0] for d in changed[:100]],
+            "diff_offsets":     [x[0] for x in changed[:100]],
         })
 
     pause()

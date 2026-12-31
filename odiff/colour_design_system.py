@@ -11,9 +11,7 @@ import sys
 
 class C:
     """ANSI color codes — auto-disabled when not a TTY."""
-    _ENABLED = sys.stdout.isatty() and os.name != "nt" or (
-        os.name == "nt" and os.environ.get("TERM") is not None
-    )
+    _ENABLED = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and "--no-color" not in sys.argv
 
     RED     = "\033[91m"   if _ENABLED else ""
     GREEN   = "\033[92m"   if _ENABLED else ""
@@ -42,14 +40,12 @@ def color(text: Any, *codes: str) -> str:
 
 
 def clear():
-    os.system("cls" if os.name == "nt" else "clear")
+    if sys.stdout.isatty():
+        print("\033[H\033[2J\033[3J", end="", flush=True)
 
 
 def pause():
-    try:
-        input(color("\n  [↩] Press Enter to return to menu…", C.YELLOW))
-    except EOFError:
-        pass
+    input(color("\n  [↩] Press Enter to return to menu…", C.YELLOW))
 
 
 # ─── Separators ──────────────────────────────────────────────────────────────
@@ -75,6 +71,10 @@ def _info(msg: str):
 
 def _step(msg: str):
     print(f"  {color('[→]', C.BLUE)}  {msg}")
+
+def _plain(text: Any) -> str:
+    """Compared text may hold characters that would change the terminal."""
+    return "".join(ch if ch.isprintable() or ch == "\n" else "·" for ch in str(text))
 
 def _hit(label: str, value: Any, col: str = C.WHITE):
     label_str = color(f"  {label:<28}", C.DIM)

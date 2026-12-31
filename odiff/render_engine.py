@@ -27,36 +27,28 @@ def _hex_dump(data: bytes, limit: int = 256,
 
 def _print_byte_diff_table(diff: list, max_show: int = 64) -> None:
     """
-    Colored byte-diff table aligned with 16-byte rows.
+    The changed bytes at their real offsets, 16 places per row; a dot stands
+    for a byte that is equal in both.
     """
-    shown   = diff[:max_show]
-    per_row = 16
-    header  = (
+    print(
         color(f"  {'OFFSET':<10}", C.DIM) +
         color(f"{'— VALUE A —':^47}", C.RED) +
         color(f"  {'— VALUE B —':^47}", C.ORANGE)
     )
-    print(header)
-    print(color("  " + "─" * 110, C.DIM))
+    print(color("  " + "─" * 106, C.DIM))
 
-    for row_start in range(0, len(shown), per_row):
-        row    = shown[row_start:row_start + per_row]
-        row_a  = ""
-        row_b  = ""
-        for _, ba, bb, match in row:
-            ha = f"{ba:02x}" if ba is not None else "--"
-            hb = f"{bb:02x}" if bb is not None else "--"
-            ca = C.GREEN if match else C.RED
-            cb = C.GREEN if match else C.ORANGE
-            row_a += color(ha, ca) + " "
-            row_b += color(hb, cb) + " "
-        offset = color(f"0x{row_start:06x}", C.DIM)
-        print(f"  {offset:<12}  {row_a:<75} {row_b}")
-
-    if len(diff) > max_show:
-        remaining = len(diff) - max_show
-        print(color(f"\n  … {remaining:,} more bytes not shown", C.DIM))
-
+    rows: dict = {}
+    for off, ba, bb, _match in diff[:max_show]:
+        rows.setdefault(off // 16 * 16, {})[off % 16] = (ba, bb)
+    for start, cells in rows.items():
+        sides = []
+        for side, tone in ((0, C.RED), (1, C.ORANGE)):
+            row = []
+            for i in range(16):
+                value = cells[i][side] if i in cells else None
+                row.append(color("··" if i not in cells else "--" if value is None else f"{value:02x}", C.DIM if i not in cells else tone))
+            sides.append(" ".join(row))
+        print(f"  {color(f'0x{start:06x}', C.DIM)}  {sides[0]}  {sides[1]}")
 
 def _print_side_by_side(label_a: str, val_a: str,
                          label_b: str, val_b: str,
@@ -64,9 +56,10 @@ def _print_side_by_side(label_a: str, val_a: str,
     match = (val_a == val_b)
     icon  = color("=", C.GREEN) if match else color("≠", C.RED)
     la    = color(f"{label_a}", C.DIM)
-    va    = color(val_a[:width], C.WHITE if match else C.RED)
-    vb    = color(val_b[:width], C.CYAN if match else C.ORANGE)
-    print(f"  {la:<12}  {va:<50}  {icon}  {vb}")
+    for i in range(0, max(len(val_a), len(val_b), 1), width):
+        va = color(val_a[i:i + width].ljust(width), C.WHITE if match else C.RED)
+        vb = color(val_b[i:i + width], C.CYAN if match else C.ORANGE)
+        print(f"  {la if i == 0 else ' '}  {va}  {icon if i == 0 else ' '}  {vb}")
 
 
 def _print_hash_table(hashes_a: dict, hashes_b: dict) -> None:

@@ -3,7 +3,7 @@ from __future__ import annotations
 import base64
 
 from .banner import show_banner
-from .colour_design_system import C, SEP2, _err, _hit, _info, _section, color, pause
+from .colour_design_system import C, SEP2, _err, _hit, _info, _plain, _section, color, pause
 from .crypto_engine import _detect_type, _hash_all, byte_frequency, entropy
 from .input_helpers import _ask_yesno, _read_value
 from .render_engine import _entropy_bar, _hex_dump
@@ -69,7 +69,7 @@ def action_inspect():
         print(f"  {color('BASE64', C.DIM):<12}  {color(base64.b64encode(data).decode(), C.WHITE)}")
         try:
             txt = data.decode("utf-8")
-            print(f"  {color('UTF-8', C.DIM):<12}  {color(txt[:120], C.WHITE)}")
+            print(f"  {color('UTF-8', C.DIM):<12}  {color(_plain(txt[:120]), C.WHITE)}")
         except UnicodeDecodeError:
             _info("Not valid UTF-8 text.")
     else:

@@ -4,22 +4,22 @@
 hashes · keys · certs · binary files · encoded data · byte/bit/char diff · entropy · timing-safe compare</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000" alt="Platform Linux"/>
-  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000" alt="Category OForensics"/>
-  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000" alt="License GPL-3.0-only"/>
-  <img src="https://img.shields.io/badge/Python-3.8%2B-0a0a0a?style=flat-square&labelColor=b30000" alt="Python 3.8+"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Python-3.8%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
   <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000" alt="OwlSec Toolkit"/>
-  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 1.0"/>
+  <img src="https://img.shields.io/badge/Version-2.0.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/owlsecx/ODiff/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://github.com/owlsecx/ODiff/releases/tag/v2.0.0"><b>⬇️ Download v2.0.0</b></a> ·
   <a href="https://owlsec.org"><b>owlsec.org</b></a>
 </p>
 
 ---
 
-> ⚠️ **AUTHORISED USE ONLY** — For verification and forensic comparison. Unauthorised use is illegal.
+> ⚠️ **AUTHORISED USE ONLY.** For verification and forensic comparison.
 
 ## 📌 Overview
 
@@ -51,14 +51,14 @@ evidence.
 - **Multi-hash** table (MD5 / SHA family / BLAKE2 / …) side by side
 - **Single-value inspect** — type detection, hex dump, hashes
 - **Auto-detect** input encoding (hex / base64 / raw / file path)
-- **JSON report** export, CLI diff mode (`--cli a b [--json] [--save]`)
+- **Reports** — JSON and self-contained HTML pages, CLI diff mode (`--cli a b [--json] [--save] [--html FILE]`)
 - Interactive menu-driven TUI and a non-interactive CLI
 
 ## ⚙️ Requirements
 
-- **Linux**
-- Prebuilt binary: nothing else needed
-- From source: Python 3.8+, standard library only
+- **OS:** Linux (Debian / Owl OS / Ubuntu / Kali / Arch)
+- **Python:** 3.8+
+- **Dependencies:** Python standard library only (no external pip packages required)
 
 ## 📥 Install
 
@@ -75,7 +75,8 @@ pip install .          # installs the `ODiff` command
 ODiff                                   # interactive menu
 ODiff --cli fileA fileB                 # compare two files
 ODiff --cli fileA fileB --json          # JSON report to stdout
-ODiff --cli fileA fileB --save          # write a JSON report
+ODiff --cli fileA fileB --save          # write a JSON and an HTML report
+ODiff --cli fileA fileB --html diff.html    # one self-contained page
 ODiff --no-color | --version
 ```
 
@@ -83,23 +84,31 @@ ODiff --no-color | --version
 
 A Python package (`odiff/`): `identity_constants`, `colour_design_system`,
 `config`, `banner`, `spinner`, `input_helpers`, `crypto_engine`,
-`render_engine`, `report_writer`, the action modules (`action_hashes`,
+`render_engine`, `report_writer`, `page`, `htmlkit`, `interrupt`, the action modules (`action_hashes`,
 `action_files`, `action_text`, `action_multi_hash`, `action_byte_analysis`,
 `action_inspect`, `action_diff_cli`, `action_dirs`), `help_screen`, `main_menu`,
 `arg_parser` and `entry_point`.
+
+---
 
 ## 🤝 Feedback and security
 
 Report suspected vulnerabilities privately to **team@owlsec.org**. See the [security policy](https://github.com/owlsecx/owl-os/blob/main/SECURITY.md).
 
-For non-security bugs and suggestions, [open an issue](https://github.com/owlsecx/ODiff/issues).
+For non-security bugs and suggestions, [open an issue](https://github.com/owlsecx/ODiff/issues). Pull requests are welcome.
 
-See [TRUST.md](https://github.com/owlsecx/owl-os/blob/main/TRUST.md) for release verification and licensing information.
+---
 
 ## 📦 Part of OwlSec Toolkit
 
 This tool is part of the [OwlSec collection](https://github.com/owlsecx/owl-os#tools) of 313 open-source tools. [Owl OS 1.0 Security Core](https://owlsec.org) includes 275+ original tools and 100+ industry-standard tools.
 
+🔗 [owlsec.org](https://owlsec.org)
+
+---
+
 ## ©️ License
 
-© 2026 Khaled.s.Haddad / Owlsec LLC — [GNU General Public License v3.0 only](LICENSE) (SPDX: `GPL-3.0-only`).
+© 2026 Khaled.s.Haddad / Owlsec LLC
+
+Released under the [GNU General Public License v3.0 only](LICENSE) (SPDX: `GPL-3.0-only`).

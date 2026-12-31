@@ -50,10 +50,7 @@ def main_menu():
         print()
         print(SEP)
 
-        try:
-            choice = input(color("  [»] Select: ", C.CYAN)).strip().upper()
-        except (EOFError, KeyboardInterrupt):
-            choice = "X"
+        choice = input(color("  [»] Select: ", C.CYAN)).strip().upper()
 
         action_map = {k: fn for k, _, _, fn in MENU_ITEMS}
 

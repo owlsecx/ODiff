@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Tuple
 import base64
 
 from .colour_design_system import C, _err, _ok, _section, color
@@ -12,14 +13,11 @@ from .colour_design_system import C, _err, _ok, _section, color
 
 def _ask(prompt: str, default: str = "") -> str:
     suffix = color(f" [{default}]", C.DIM) if default else ""
-    try:
-        raw = input(
-            color(f"  [»] {prompt}", C.CYAN) +
-            suffix +
-            color(": ", C.CYAN)
-        ).strip()
-    except (EOFError, KeyboardInterrupt):
-        raise KeyboardInterrupt
+    raw = input(
+        color(f"  [»] {prompt}", C.CYAN) +
+        suffix +
+        color(": ", C.CYAN)
+    ).strip()
     return raw if raw else default
 
 
@@ -28,28 +26,35 @@ def _ask_yesno(prompt: str, default: str = "n") -> bool:
     return ans in ("y", "yes", "1", "true")
 
 
-def _parse_auto(s: str) -> bytes:
-    """
-    Auto-detect format: hex → base64 → utf-8.
-    Handles space/colon separated hex (e.g. "aa:bb:cc").
-    """
+def load_file(path: str) -> bytes:
+    """Content of a regular file; raises OSError with the reason otherwise."""
+    p = Path(path.strip("'\"")).expanduser()
+    if p.exists() and not p.is_file():
+        raise OSError(f"not a regular file: {p}")
+    return p.read_bytes()
+
+def is_file(text: str) -> bool:
+    """Is this pasted text the path of a file? (it may be far too long for one)"""
+    try:
+        return bool(text) and Path(text.strip("'\"")).expanduser().is_file()
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+def decode_value(s: str) -> Tuple[str, bytes]:
+    """(how it was read, bytes): hex with or without separators, base64, text."""
     s = s.strip()
-    # Hex (with optional separators)
-    clean_hex = s.replace(":", "").replace(" ", "").replace("-", "")
-    if all(c in "0123456789abcdefABCDEF" for c in clean_hex) and len(clean_hex) % 2 == 0 and clean_hex:
+    clean = s.replace(":", "").replace(" ", "").replace("-", "")
+    if clean and len(clean) % 2 == 0 and all(c in "0123456789abcdefABCDEF" for c in clean):
+        return "hex", bytes.fromhex(clean)
+    body = s.rstrip("=")
+    if len(body) >= 16 and len(body) % 4 != 1:  # a shorter one may just as well be a word
         try:
-            return bytes.fromhex(clean_hex)
+            decoded = base64.b64decode(body + "=" * (-len(body) % 4), validate=True)
+            if base64.b64encode(decoded).decode().rstrip("=") == body:
+                return "base64", decoded
         except ValueError:
             pass
-    # Base64
-    try:
-        decoded = base64.b64decode(s + "==")  # pad gracefully
-        if base64.b64encode(decoded).decode().rstrip("=") == s.rstrip("="):
-            return decoded
-    except Exception:
-        pass
-    return s.encode("utf-8")
-
+    return "text", s.encode("utf-8", "surrogateescape")
 
 def _read_value(label: str, allow_empty: bool = False) -> bytes:
     """
@@ -68,22 +73,13 @@ def _read_value(label: str, allow_empty: bool = False) -> bytes:
 
     if ic in ("4", "5", "6"):
         path = _ask("File path")
-        p    = Path(path)
-        if not p.exists():
-            _err(f"File not found: {path}")
-            return b""
         try:
-            if ic == "4":
-                data = p.read_bytes()
-                _ok(f"Loaded {len(data):,} bytes from {p.name}")
-                return data
-            else:
-                data = p.read_text(encoding="utf-8", errors="replace").encode("utf-8")
-                _ok(f"Loaded {len(data):,} bytes from {p.name}")
-                return data
+            data = load_file(path)              # as it is: a changed line end is a difference
         except OSError as e:
             _err(str(e))
             return b""
+        _ok(f"Loaded {len(data):,} bytes from {Path(path).name}")
+        return data
 
     elif ic == "2":
         raw = _ask("Hex value")
@@ -97,11 +93,12 @@ def _read_value(label: str, allow_empty: bool = False) -> bytes:
     elif ic == "3":
         raw = _ask("Base64 value")
         try:
-            return base64.b64decode(raw.strip() + "==")
-        except Exception as e:
+            body = "".join(raw.split()).rstrip("=")
+            return base64.b64decode(body + "=" * (-len(body) % 4), validate=True)
+        except ValueError as e:
             _err(f"Invalid base64: {e}")
             return b""
 
     else:  # text
         raw = _ask("Text value")
-        return raw.encode("utf-8")
+        return raw.encode("utf-8", "surrogateescape")
